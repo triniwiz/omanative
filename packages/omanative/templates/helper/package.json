@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@nativescript/core": "https://pkg.pr.new/@nativescript/core@6122649",
+    "@nativescript/linux-icu": "0.1.0-alpha.9",
     "@omanative/core": "__OMANATIVE_DEP__"
   },
   "devDependencies": {
