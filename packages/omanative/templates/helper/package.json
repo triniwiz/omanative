@@ -1,0 +1,30 @@
+{
+  "name": "__SLUG__",
+  "main": "src/app.ts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "__APP_NAME__, a headless Omarchy helper",
+  "scripts": {
+    "dev": "omanative dev",
+    "build": "omanative build",
+    "install-app": "omanative install",
+    "logs": "omanative logs __SLUG__",
+    "typecheck": "tsc --noEmit",
+    "clean": "ns clean"
+  },
+  "dependencies": {
+    "@nativescript/core": "https://pkg.pr.new/@nativescript/core@6122649",
+    "@omanative/core": "__OMANATIVE_DEP__"
+  },
+  "devDependencies": {
+    "@nativescript/linux": "0.1.0-alpha.8",
+    "@nativescript/types": "~9.1.1",
+    "@nativescript/vite": "https://pkg.pr.new/@nativescript/vite@6122649",
+    "@types/node": "~26.5.0",
+    "nativescript": "9.1.2-dev.2026-11-11-42975970828",
+    "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "@nativescript/core": "https://pkg.pr.new/@nativescript/core@6122649"
+  }
+}

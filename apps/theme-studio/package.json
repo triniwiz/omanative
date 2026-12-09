@@ -1,0 +1,45 @@
+{
+  "name": "theme-studio",
+  "main": "src/app.tsx",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Theme Studio, a NativeScript app for Omarchy",
+  "scripts": {
+    "dev": "omanative dev",
+    "build": "omanative build",
+    "install-app": "omanative install",
+    "typecheck": "tsc --noEmit",
+    "clean": "ns clean"
+  },
+  "dependencies": {
+    "@nativescript-community/react": "^19.0.0",
+    "@nativescript/canvas": "3.0.25",
+    "@nativescript/canvas-svg": "3.0.25",
+    "@nativescript/core": "https://pkg.pr.new/@nativescript/core@6122649",
+    "@nativescript/font-manager": "^1.0.25",
+    "@omanative/core": "file:../../packages/omanative",
+    "@triniwiz/nativescript-masonkit": "^1.0.0-rc.2",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "dominative": "^0.1.3",
+    "react": "^19.3.0",
+    "tailwind-merge": "^3.7.0",
+    "undom-ng": "^1.1.2"
+  },
+  "devDependencies": {
+    "@nativescript/linux": "0.1.0-alpha.8",
+    "@nativescript/tailwind": "~4.0.10",
+    "@nativescript/types": "~9.1.1",
+    "@nativescript/vite": "https://pkg.pr.new/@nativescript/vite@6122649",
+    "@types/node": "~26.5.0",
+    "@types/react": "^19.3.0",
+    "nativescript": "9.1.2-dev.2026-11-11-42975970828",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "@nativescript/core": "https://pkg.pr.new/@nativescript/core@6122649",
+    "@nativescript/canvas": "3.0.25",
+    "@nativescript/canvas-svg": "3.0.25"
+  }
+}

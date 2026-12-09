@@ -1,0 +1,20 @@
+{
+  "$schema": "../../packages/omanative/omanative.schema.json",
+  "name": "Theme Studio",
+  "id": "dev.omanative.themestudio",
+  "kind": "app",
+  "description": "Design Omarchy themes with a live preview, then apply them to the whole desktop",
+  "glyph": "󰏘",
+  "menu": true,
+  "dock": true,
+  "single": true,
+  "bind": "SUPER + ALT + T",
+  "window": {
+    "float": false,
+    "center": false,
+    "size": [
+      1200,
+      780
+    ]
+  }
+}

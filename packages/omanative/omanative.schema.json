@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "omanative.json",
+  "description": "How an Omanative app becomes part of the Omarchy desktop. Read by `omanative dev` and `omanative install`.",
+  "type": "object",
+  "required": ["name", "id", "kind"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": { "type": "string", "description": "Display name: launcher, Omarchy menu, window title." },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z][\\w-]*(\\.[a-zA-Z][\\w-]*)+$",
+      "description": "Reverse-DNS app id. Also the Wayland app_id / Hyprland window class. Must match `id` in nativescript.config.ts."
+    },
+    "kind": { "enum": ["app", "utility", "helper"], "description": "app: tiled window. utility: floating, single instance, keybinding-friendly. helper: headless systemd user service." },
+    "description": { "type": "string" },
+    "glyph": { "type": "string", "description": "Nerd Font glyph for the Omarchy menu row and the generated app icon." },
+    "iconColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "Base color of the generated app icon (default: picked from the id). Set with `omanative icon --color`." },
+    "menu": { "type": "boolean", "default": true, "description": "Add a row under Omarchy menu → NativeScript." },
+    "dock": { "type": "boolean", "default": false, "description": "Pin to the Omarchy dock." },
+    "single": { "type": "boolean", "default": true, "description": "Launching focuses the running window instead of opening another (omarchy-launch-or-focus)." },
+    "bind": {
+      "type": ["string", "null"],
+      "description": "Hyprland keybinding that launches/focuses the app, in Omarchy's o.bind syntax, e.g. \"SUPER + ALT + K\"."
+    },
+    "window": {
+      "type": ["object", "null"],
+      "properties": {
+        "float": { "type": "boolean", "description": "Float instead of tiling (and opt out of floating-workspace sizing)." },
+        "center": { "type": "boolean" },
+        "size": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2, "description": "[width, height] in logical pixels." },
+        "opacity": { "type": "string", "description": "Omarchy window transparency, e.g. \"0.97 0.92\" (active inactive)." }
+      }
+    }
+  }
+}
