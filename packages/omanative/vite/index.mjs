@@ -4,23 +4,19 @@
  *   import { omanative } from '@omanative/core/vite';
  *   plugins: [...omanative()]
  *
- * - Fixes @nativescript/core's Linux app config lookup. `require('~/package.json')`
- *   comes back as an ES module namespace under Vite, so core never saw the app id:
- *   windows got the Wayland app_id "GTK Application" and `linux.window` options were
- *   ignored. With the fix the app id is the window class Hyprland matches on.
- * - Lets the Omarchy theme pin core's light/dark appearance, and uses GTK 4.20's
- *   `gtk-interface-color-scheme` instead of the deprecated prefer-dark flag.
+ * - Patches older @nativescript/core Linux builds: the app config lookup, and an appearance
+ *   pin the Omarchy theme can drive. Newer core needs neither and is left untouched.
  * - Dedupes @nativescript/core and React, so a linked @omanative/core (from `omanative new`)
  *   shares the app's copies instead of resolving its own.
  */
-const CORE_CONFIG = /@nativescript[\\/]core[\\/]application[\\/]window-helper\.linux\.[jt]s$/;
+const CORE_WINDOW_HELPER = /@nativescript[\\/]core[\\/]application[\\/]window-helper\.linux\.[jt]s$/;
 
-function coreConfigFix() {
+function coreLinuxFixes() {
   return {
-    name: 'omanative:core-app-config',
+    name: 'omanative:core-linux-fixes',
     enforce: 'pre',
     transform(code, id) {
-      if (!CORE_CONFIG.test(id.split('?')[0])) return null;
+      if (!CORE_WINDOW_HELPER.test(id.split('?')[0])) return null;
       let out = code;
       // 1. The config's ES module namespace -> the config.
       out = out.replace(
@@ -57,7 +53,7 @@ function dedupe() {
 
 /** @returns {import('vite').Plugin[]} */
 export function omanative() {
-  return [coreConfigFix(), dedupe()];
+  return [coreLinuxFixes(), dedupe()];
 }
 
 export default omanative;

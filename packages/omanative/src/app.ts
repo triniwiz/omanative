@@ -132,13 +132,24 @@ export function closeWindow() {
   if (focused) G.gtk_window_close(focused);
 }
 
+const coreSetAppearance = (Application as any).linux?.setAppearance as ((mode: 'dark' | 'light') => void) | undefined;
+
 /**
  * Tells GTK (its own widgets: entries, scrollbars, dialogs) and core (the
  * `.ns-dark`/`.ns-light` root class) which appearance the Omarchy theme has.
- * GTK 4.20+ takes `gtk-interface-color-scheme`; older GTK the prefer-dark flag.
  */
 function setGtkAppearance(mode: 'dark' | 'light') {
+  if (coreSetAppearance) {
+    coreSetAppearance.call(Application.linux, mode);
+    return;
+  }
+  // older core: read by the Vite plugin's patch
   G.__omanativeAppearance = mode;
+  setColorScheme(mode);
+}
+
+/** GTK 4.20+ takes `gtk-interface-color-scheme`; older GTK the prefer-dark flag. */
+function setColorScheme(mode: 'dark' | 'light') {
   const settings = G.gtk_settings_get_default?.();
   if (!settings) return;
   const klass = G.g_type_class_peek(G.gtk_settings_get_type());
@@ -149,8 +160,7 @@ function setGtkAppearance(mode: 'dark' | 'light') {
   }
 }
 
-// Core's appearance pin (patched in by omanative's Vite plugin) asks for this.
-G.__omanativeSetColorScheme = (mode: 'dark' | 'light') => setGtkAppearance(mode);
+G.__omanativeSetColorScheme = setColorScheme;
 
 function fontCss(): string {
   const choice = options.font ?? 'omarchy';
@@ -242,7 +252,7 @@ export function init(opts: InitOptions = {}) {
   // Read the theme now so core creates the first window in the right appearance.
   if (opts.theme !== false) {
     const initial = theme.current();
-    if (initial) G.__omanativeAppearance = initial.mode;
+    if (initial) setGtkAppearance(initial.mode);
   }
 
   // Every GTK window core makes goes through _newGtkWindow: decorate it before it maps.

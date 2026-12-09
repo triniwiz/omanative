@@ -17,6 +17,7 @@
     "@nativescript/canvas-svg": "3.0.25",
     "@nativescript/core": "https://pkg.pr.new/@nativescript/core@6122649",
     "@nativescript/font-manager": "^1.0.25",
+    "@nativescript/linux-icu": "0.1.0-alpha.9",
     "@omanative/core": "file:../../packages/omanative",
     "@triniwiz/nativescript-masonkit": "^1.0.0-rc.2",
     "class-variance-authority": "^0.7.1",
