@@ -18,6 +18,7 @@
  *   ~/.config/systemd/user/omanative-<slug>.service      helpers
  */
 import { spawnSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -38,6 +39,9 @@ const HYPR_MAIN = path.join(CONFIG, 'hypr/hyprland.lua');
 const MENU = path.join(CONFIG, 'omarchy/extensions/omarchy-menu.jsonc');
 const SYSTEMD = path.join(CONFIG, 'systemd/user');
 const VERSION = JSON.parse(fs.readFileSync(path.join(PKG, 'package.json'), 'utf8')).version;
+// Run from npm (npx, a global or project install) rather than a checkout: npx's copy is temporary.
+const FROM_NPM = PKG.split(path.sep).includes('node_modules');
+const SELF_DEP = FROM_NPM ? `^${VERSION}` : `file:${PKG}`;
 
 // ------------------------------------------------------------------ output
 
@@ -72,6 +76,31 @@ function stream(cmd, args, opts = {}) {
     const child = spawn(cmd, args, { stdio: 'inherit', ...opts });
     child.on('exit', (code) => resolve(code ?? 1));
     child.on('error', () => resolve(127));
+  });
+}
+
+/** `npm install` behind a spinner; npm's output is shown only if it fails. */
+function npmInstall(cwd, title = 'Installing dependencies') {
+  const args = ['install', '--no-fund', '--no-audit', '--loglevel=error'];
+  if (!process.stdout.isTTY) return stream('npm', args, { cwd });
+  return new Promise((resolve) => {
+    const child = spawn('npm', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const out = [];
+    child.stdout.on('data', (d) => out.push(d));
+    child.stderr.on('data', (d) => out.push(d));
+    const frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+    let i = 0;
+    const draw = () => process.stdout.write(`\r\x1b[2K${cyan(frames[i++ % frames.length])} ${title}…`);
+    draw();
+    const timer = setInterval(draw, 80);
+    const done = (code) => {
+      clearInterval(timer);
+      process.stdout.write(`\r\x1b[2K${code === 0 ? green('✓') : red('✗')} ${title}\n`);
+      if (code !== 0) process.stderr.write(Buffer.concat(out));
+      resolve(code);
+    };
+    child.on('exit', (code) => done(code ?? 1));
+    child.on('error', () => done(127));
   });
 }
 
@@ -359,6 +388,9 @@ function copyTree(from, to, vars, { skipVarsIn = [] } = {}) {
   }
 }
 
+/** How to run a project command: from npm, through the project's own copy (npx's isn't on PATH later). */
+const run = (cmd) => (FROM_NPM ? `npm run ${cmd === 'install' ? 'install-app' : cmd}` : `omanative ${cmd}`);
+
 async function cmdNew({ flags, positional }) {
   console.log(`${bold('omanative new')} ${dim(`v${VERSION}`)}\n`);
   const name = positional[0] || (await ask('App name?', 'My Omarchy App'));
@@ -368,7 +400,7 @@ async function cmdNew({ flags, positional }) {
   const id = flags.id || idFrom(slug);
   if (!/^[a-zA-Z][\w-]*(\.[a-zA-Z][\w-]*)+$/.test(id)) die(`"${id}" isn't a reverse-DNS app id (like dev.you.app)`);
   const dir = path.resolve(flags.dir || slug);
-  if (fs.existsSync(dir) && fs.readdirSync(dir).length) die(`${dir} already exists and isn't empty`);
+  if (!flags.force && fs.existsSync(dir) && fs.readdirSync(dir).length) die(`${dir} already exists and isn't empty`);
   const k = KINDS[kind];
   const description = flags.description || `${name}, built with Omanative`;
 
@@ -377,7 +409,7 @@ async function cmdNew({ flags, positional }) {
     APP_NAME: name,
     SLUG: slug,
     DESCRIPTION: description,
-    OMANATIVE_DEP: flags.dep || `file:${PKG}`,
+    OMANATIVE_DEP: flags.dep || SELF_DEP,
     WIDTH: String(k.window?.size[0] ?? 800),
     HEIGHT: String(k.window?.size[1] ?? 600),
   };
@@ -386,7 +418,7 @@ async function cmdNew({ flags, positional }) {
   copyTree(path.join(TEMPLATES, kind), dir, vars, { skipVarsIn: ['App_Resources'] });
 
   const m = {
-    $schema: `file://${path.join(PKG, 'omanative.schema.json')}`,
+    $schema: FROM_NPM ? './node_modules/@omanative/core/omanative.schema.json' : `file://${path.join(PKG, 'omanative.schema.json')}`,
     name,
     id,
     kind,
@@ -403,8 +435,7 @@ async function cmdNew({ flags, positional }) {
   ok(`Created ${bold(name)} ${dim(`(${kind}, ${id})`)} in ${dir}`);
 
   if (!flags['no-install']) {
-    info('Installing dependencies (npm install)…');
-    const code = await stream('npm', ['install', '--no-fund', '--no-audit', '--loglevel=error'], { cwd: dir });
+    const code = await npmInstall(dir);
     if (code !== 0) die('npm install failed; fix the error above and run it again in the project folder');
     ok('Dependencies installed');
   }
@@ -412,8 +443,8 @@ async function cmdNew({ flags, positional }) {
   console.log(`
 ${bold('Next')}
   cd ${path.relative(process.cwd(), dir) || '.'}
-  ${cyan('omanative dev')}        ${dim('run it; saves rebuild and restart it')}
-  ${cyan('omanative install')}    ${dim(kind === 'helper' ? 'run it as a background service' : 'add it to the Omarchy menu, launcher' + (kind === 'utility' ? ' and a keybinding' : ''))}
+  ${cyan(run('dev').padEnd(20))} ${dim('run it; saved changes show up live')}
+  ${cyan(run('install').padEnd(20))} ${dim(kind === 'helper' ? 'run it as a background service' : 'add it to the Omarchy menu, launcher' + (kind === 'utility' ? ' and a keybinding' : ''))}
 `);
 }
 
@@ -431,10 +462,12 @@ async function cmdDev({ flags }) {
       writeHyprConfig(reg);
     }
   }
-  info(`${bold(m.name)}: building and launching (Ctrl+C to stop; saving a file rebuilds)`);
-  const args = ['ns', 'run', 'linux', '--no-hmr'];
+  info(`${bold(m.name)}: building and launching (Ctrl+C to stop; saved changes show up in the running app)`);
+  const args = ['ns', 'run', 'linux'];
   if (flags.release) args.push('--release');
-  process.exit(await stream('npx', args, { cwd: project }));
+  // Vite's HMR vendor bundle drops import subpaths (@omanative/core/react), so serve it as source.
+  const exclude = [process.env.NS_VENDOR_EXCLUDE, '@omanative/core'].filter(Boolean).join(',');
+  process.exit(await stream('npx', args, { cwd: project, env: { ...process.env, NS_VENDOR_EXCLUDE: exclude } }));
 }
 
 async function cmdBuild({ flags }) {
@@ -453,6 +486,148 @@ function releaseFolder(project) {
     if (fs.existsSync(path.join(dist, name))) return { dir: dist, exe: name };
   }
   die(`No release build found under ${platform}`);
+}
+
+// ------------------------------------------------------------------ live / pull
+
+const EDGE_SERVER = process.env.OMANATIVE_EDGE || 'https://preview.nativescript.org';
+const EDGE_REF = '.ns-edge.json';
+const LIVE_HOST = path.join(OMANATIVE_HOME, 'live');
+const LIVE_ID = 'dev.omanative.live';
+const EDGE_SHELL_DEP = process.env.OMANATIVE_EDGE_SHELL || '0.1.0-beta.6';
+
+const projectUrl = (ref) => `${ref.server.replace(/\/$/, '')}/p/${ref.id}`;
+
+// `omanative live` flags → edge templates. omarchy is React with shadcn/ui and the Omarchy theme.
+const LIVE_TEMPLATES = { core: 'core', vue: 'vue', react: 'omarchy', solid: 'solid', svelte: 'svelte', ng: 'angular' };
+const DESKTOP_ONLY = new Set(['macos', 'electron', 'expo', 'nitroui']);
+
+function loadEdgeRef(dir) {
+  const ref = readJson(path.join(dir, EDGE_REF), null);
+  if (ref && DESKTOP_ONLY.has(ref.template)) die(`${EDGE_REF} here is for a ${ref.template} desktop project, which Omanative Live can't run`);
+  return ref;
+}
+
+async function createEdgeProject(server, template) {
+  const token = process.env.NS_EDGE_CREATE_TOKEN;
+  const res = await fetch(`${server.replace(/\/$/, '')}/api/projects?template=${template}`, { method: 'POST', headers: token ? { authorization: `Bearer ${token}` } : {} }).catch((e) => die(`Can't reach ${server}: ${e.message}`));
+  if (!res.ok) die(`${server} didn't create a project (${res.status}): ${await res.text()}`);
+  const { id, writeKey, deviceKey } = await res.json();
+  return { server, id, writeKey, deviceKey, template };
+}
+
+function treeHash(dir) {
+  const hash = createHash('sha1');
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else hash.update(e.name).update(fs.readFileSync(p));
+    }
+  };
+  walk(dir);
+  return hash.digest('hex').slice(0, 12);
+}
+
+/** Builds the app that runs live projects, again whenever omanative, edge-shell or the live template changes. */
+async function ensureLiveHost(debug) {
+  const stampFile = path.join(LIVE_HOST, '.omanative-live');
+  const stamp = `${VERSION} ${EDGE_SHELL_DEP} ${debug ? 'debug' : 'release'} ${treeHash(path.join(TEMPLATES, 'live'))}`;
+  if (readJson(stampFile, null)?.stamp === stamp) return;
+  info('Building Omanative Live, the app that runs live projects (first run only)…');
+  fs.mkdirSync(LIVE_HOST, { recursive: true });
+  const vars = {
+    APP_ID: LIVE_ID,
+    APP_NAME: 'Omanative Live',
+    SLUG: 'omanative-live',
+    DESCRIPTION: 'Runs omarchy projects from ns-edge',
+    OMANATIVE_DEP: SELF_DEP,
+    EDGE_SHELL_DEP,
+    WIDTH: '1100',
+    HEIGHT: '720',
+  };
+  copyTree(path.join(TEMPLATES, 'base'), LIVE_HOST, vars, { skipVarsIn: ['App_Resources'] });
+  copyTree(path.join(TEMPLATES, 'live'), LIVE_HOST, vars, { skipVarsIn: ['App_Resources'] });
+  if ((await npmInstall(LIVE_HOST, 'Installing Omanative Live')) !== 0) die('npm install failed for Omanative Live');
+  const args = ['ns', 'build', 'linux'];
+  if (!debug) args.push('--release');
+  if ((await stream('npx', args, { cwd: LIVE_HOST })) !== 0) die('Building Omanative Live failed');
+  writeJson(stampFile, { stamp });
+}
+
+function liveHostExe(debug) {
+  const platform = path.join(LIVE_HOST, 'platforms/linux');
+  for (const name of fs.existsSync(platform) ? fs.readdirSync(platform) : []) {
+    for (const dir of debug ? [path.join(platform, name, 'bin')] : [path.join(platform, name, 'dist', name)]) {
+      if (fs.existsSync(path.join(dir, name)) && fs.statSync(path.join(dir, name)).isFile()) return path.join(dir, name);
+    }
+  }
+  die(`No Omanative Live build under ${platform}`);
+}
+
+/** `omanative live [--vue|--solid|--svelte|--core|--ng] [--new] [--server URL] [--no-open]`: this folder's project, edited in the browser and running here. */
+async function cmdLive({ flags, positional }) {
+  // A device link from the IDE's Pair dialog: run that project, nothing saved here.
+  const link = positional[0];
+  if (link) {
+    if (!/^https?:\/\/[^#]+\/p\/[^#/]+#.+$/.test(link)) die(`"${link}" isn't a device link: copy it from the project's Pair dialog`);
+    const debug = link.startsWith('http://');
+    await ensureLiveHost(debug);
+    info('Running the project here. Ctrl+C stops.');
+    process.exit(await stream(liveHostExe(debug), [], { env: { ...process.env, OMANATIVE_LIVE_LINK: link } }));
+  }
+  const dir = process.cwd();
+  let ref = flags.new ? null : loadEdgeRef(dir);
+  if (ref) info(`Opening this folder's project (${EDGE_REF})`);
+  else {
+    const flag = Object.keys(LIVE_TEMPLATES).find((k) => flags[k]);
+    ref = await createEdgeProject(flags.server || EDGE_SERVER, LIVE_TEMPLATES[flag ?? 'react']);
+    fs.writeFileSync(path.join(dir, EDGE_REF), JSON.stringify(ref, null, 2) + '\n', { mode: 0o600 });
+    ok(`Created a project, saved to ${EDGE_REF} (it holds the project's keys: keep it private and out of git)`);
+  }
+  const ide = `${projectUrl(ref)}/#key=${ref.writeKey}`;
+  console.log(`\n  IDE  ${ide}\n`);
+  if (!flags['no-open'] && has('xdg-open')) spawn('xdg-open', [ide], { stdio: 'ignore', detached: true }).unref();
+  // Release builds of the runtime only import modules over https.
+  const debug = ref.server.startsWith('http://');
+  await ensureLiveHost(debug);
+  info('Running the project here. Edit it in the IDE or ask the agent; `omanative pull` makes it a local project. Ctrl+C stops.');
+  process.exit(await stream(liveHostExe(debug), [], { env: { ...process.env, OMANATIVE_LIVE_LINK: `${projectUrl(ref)}#${ref.deviceKey}` } }));
+}
+
+/** `omanative pull [--name X] [--kind app|utility]`: writes this folder's live project out as an omanative project. */
+async function cmdPull({ flags }) {
+  const dir = process.cwd();
+  const ref = loadEdgeRef(dir);
+  if (!ref) die(`No ${EDGE_REF} here. Run \`omanative live\` first, in this folder.`);
+  if (ref.template !== 'omarchy') die(`pull makes Omanative projects from the default (React) template; this one is ${ref.template}. \`npx @nativescript/edge-cli pull\` writes it out as a NativeScript project.`);
+  const get = async (url) => {
+    const res = await fetch(url).catch((e) => die(`Can't reach ${ref.server}: ${e.message}`));
+    if (!res.ok) die(`${url}: ${res.status}`);
+    return res;
+  };
+  const list = await (await get(`${projectUrl(ref)}/files`)).json();
+  const files = list.map((f) => f.path).filter((p) => p.startsWith('app/') && p !== 'app/main.ts');
+
+  if (!fs.existsSync(path.join(dir, 'omanative.json'))) {
+    const details = await fetch(`${projectUrl(ref)}/details`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    const name = flags.name || details.title || path.basename(dir);
+    const kind = flags.kind || 'app';
+    if (!KINDS[kind] || kind === 'helper') die('--kind is app or utility');
+    await cmdNew({ flags: { ...flags, kind, dir, 'no-install': true, force: true }, positional: [name] });
+  }
+  for (const file of files) {
+    const target = path.join(dir, 'src', file.slice('app/'.length));
+    if (!target.startsWith(path.join(dir, 'src') + path.sep)) continue;
+    const content = await (await get(`${projectUrl(ref)}/files/${file.split('/').map(encodeURIComponent).join('/')}`)).text();
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, content);
+  }
+  ok(`Wrote ${files.length} files from the live project into src/`);
+  if (!flags['no-install']) {
+    if ((await npmInstall(dir)) !== 0) die('npm install failed');
+  }
+  console.log(`\n${bold('Next')}\n  ${cyan(run('dev').padEnd(20))} ${dim('run it locally')}\n  ${cyan(run('install').padEnd(20))} ${dim('add it to the Omarchy menu and launcher')}\n`);
 }
 
 // ------------------------------------------------------------------ icon
@@ -806,6 +981,11 @@ ${bold('Develop')}  ${dim('(inside a project)')}
   omanative icon [--glyph X] [--color #hex]
                                    regenerate the app icon from its glyph
 
+${bold('Build with the agent')}
+  omanative live [link] [--new] [--vue|--solid|--svelte|--core|--ng]
+                                   a project you edit in the browser, with an agent, running on this desktop
+  omanative pull                   write the live project here as a local project
+
 ${bold('Ship to your desktop')}
   omanative install [--bind "SUPER + ALT + X"] [--dock]
                                    menu, launcher, window rules, keybinding, dock; helpers become services
@@ -846,6 +1026,8 @@ const commands = {
   icon: cmdIcon,
   doctor: cmdDoctor,
   setup: cmdSetup,
+  live: cmdLive,
+  pull: cmdPull,
   help,
   '--help': help,
   '-h': help,

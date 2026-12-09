@@ -2,24 +2,24 @@
 
 Build NativeScript apps for [Omarchy](https://omarchy.org) with TypeScript, React and shadcn/ui. Apps are GTK 4 windows that use the active Omarchy theme, and `omanative install` adds them to the Omarchy menu, the launcher, a keybinding and the dock.
 
-## Install
+## Create an app
+
+```bash
+npx @omanative/core new my-app
+cd my-app
+npm run dev           # build and open the app; saving a file rebuilds it
+npm run install-app   # menu entry, launcher, window rules, keybinding, dock
+```
+
+## Install the CLI
+
+For `omanative` on your PATH and Omarchy menu → NativeScript → New app…:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/triniwiz/omanative/main/install.sh | bash
 ```
 
-From a checkout, run `./install.sh` instead. The installer puts the kit in `~/.local/share/omanative/kit` and `omanative` in `~/.local/bin`. It installs Node 24 with `mise` if Node is missing, and adds Omarchy menu → NativeScript.
-
-## Create an app
-
-```bash
-omanative new "Disk Glance" --kind utility --bind "SUPER + ALT + D"
-cd disk-glance
-omanative dev        # build and open the app; saving a file rebuilds it
-omanative install    # menu entry, launcher, window rules, keybinding, dock
-```
-
-You can also start from Omarchy menu → NativeScript → New app…
+The installer puts the kit in `~/.local/share/omanative/kit` and `omanative` in `~/.local/bin`, and installs Node 24 with `mise` if Node is missing. From a checkout, run `./install.sh`. With it installed, `omanative new "Disk Glance" --kind utility --bind "SUPER + ALT + D"` works from anywhere, and `omanative dev` / `omanative install` replace the npm scripts.
 
 There are three kinds of project:
 
