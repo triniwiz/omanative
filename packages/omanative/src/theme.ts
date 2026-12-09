@@ -197,7 +197,7 @@ export function list(): OmarchyTheme[] {
       if (theme) seen.set(slug, theme);
     }
   }
-  // Plain comparison: runtimes before the ICU fix throw from localeCompare.
+  // Plain comparison: localeCompare throws in apps without @nativescript/linux-icu.
   return [...seen.values()].sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1));
 }
 
