@@ -98,24 +98,7 @@ units to write by hand.
 
   `omanative uninstall` removes every piece again.
 
-## Runtime notes
-
-### Intl and locale support
-
-The V8 runtime ships ICU's data as a separate package, `@nativescript/linux-icu`.
-Without it, `Intl`, `localeCompare` and the `toLocale*String` methods throw
-"Internal error. Icu error". If your app formats dates or numbers, sorts text, or
-depends on an npm package that does, add the package:
-
-```bash
-npm install @nativescript/linux-icu
-```
-
-You don't import anything. The runtime loads the data at startup and takes the
-default locale from `LC_ALL`, `LC_MESSAGES` or `LANG`. `@omanative/core` works
-with or without it.
-
-### Patched `@nativescript/core` issues
+## Patched `@nativescript/core` issues
 
 The Omanative Vite plugin patches two `@nativescript/core` Linux issues at build
 time until they're fixed upstream:
