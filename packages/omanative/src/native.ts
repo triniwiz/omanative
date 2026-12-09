@@ -21,7 +21,7 @@ export function cstr(value: any): string | null {
 }
 
 /** Reads a C string the caller owns, then frees it. */
-function takeCString(value: any): string | null {
+export function takeCString(value: any): string | null {
   if (value == null) return null;
   if (typeof value === 'string') return value;
   const text = G.interop.stringFromCString(value);
