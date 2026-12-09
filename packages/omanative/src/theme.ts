@@ -12,6 +12,7 @@
  * the bar and the browser exactly.
  */
 import { contrast, fromHsl, luminance, mix, readable, toHsl, type HSL } from './color';
+import * as desktop from './desktop';
 import { env, exists, homeDir, isDir, isLinux, listDir, readLink, readText, run, runSync, watch, which, writeText, type Disposable } from './native';
 
 export type Mode = 'dark' | 'light';
@@ -57,6 +58,8 @@ export interface OmarchyTheme {
   dir: string;
   /** `preview.png` when the theme ships one. */
   preview?: string;
+  /** `desktop` off Omarchy: built from the desktop's color scheme and accent color. */
+  source?: 'omarchy' | 'desktop';
   /** Installed under ~/.config/omarchy/themes rather than packaged. */
   user: boolean;
 }
@@ -158,9 +161,13 @@ function modeOf(palette: Palette, dir: string): Mode {
 
 // ------------------------------------------------------------------ current / list
 
-/** The active Omarchy theme, read fresh from disk. Null when not on Omarchy. */
+/** The active theme: Omarchy's, read fresh from disk, or the desktop theme elsewhere. */
 export function current(): OmarchyTheme | null {
   if (!isLinux) return null;
+  return isOmarchy() ? omarchyTheme() : desktopTheme();
+}
+
+function omarchyTheme(): OmarchyTheme | null {
   const dir = `${stateDir()}/theme`;
   const palette = resolvePalette(`${dir}/colors.toml`);
   if (!palette) return null;
@@ -171,7 +178,31 @@ export function current(): OmarchyTheme | null {
   const user = exists(`${userThemes()}/${slug}`);
   const home = user ? `${userThemes()}/${slug}` : `${packagedThemes()}/${slug}`;
   const preview = [`${dir}/preview.png`, `${home}/preview.png`].find(exists);
-  return { slug, name: titleCase(slug), mode: modeOf(palette, dir), palette, dir, preview, user };
+  return { slug, name: titleCase(slug), mode: modeOf(palette, dir), palette, dir, preview, user, source: 'omarchy' };
+}
+
+// libadwaita's window colors and GNOME's palette: neutral on any desktop
+const DESKTOP_SURFACES: Record<Mode, { background: string; foreground: string }> = {
+  dark: { background: '#242424', foreground: '#ffffff' },
+  light: { background: '#fafafa', foreground: '#1e1e1e' },
+};
+const DESKTOP_COLORS = {
+  red: '#e01b24',
+  orange: '#ff7800',
+  yellow: '#f6d32d',
+  green: '#2ec27e',
+  cyan: '#2190a4',
+  blue: '#3584e4',
+  magenta: '#9141ac',
+  brown: '#986a44',
+};
+
+/** A theme from the desktop's color scheme and accent color (light, blue when it has none). */
+export function desktopTheme(): OmarchyTheme {
+  const mode = desktop.colorScheme() ?? 'light';
+  const accent = desktop.accentColor() ?? DESKTOP_COLORS.blue;
+  const palette = completePalette({ ...DESKTOP_COLORS, ...DESKTOP_SURFACES[mode], accent, mode });
+  return { slug: 'desktop', name: 'Desktop', mode, palette, dir: '', user: false, source: 'desktop' };
 }
 
 /** Reads a theme folder's palette without the resolver (fast, for lists). */
@@ -416,9 +447,24 @@ function keyOf(theme: OmarchyTheme | null) {
   return theme ? `${theme.slug}|${JSON.stringify(theme.palette)}` : '';
 }
 
+function notify() {
+  const theme = current();
+  const key = keyOf(theme);
+  if (!theme || key === lastKey) return;
+  lastKey = key;
+  for (const l of [...listeners]) {
+    try {
+      l(theme);
+    } catch (e) {
+      console.error('[omanative] theme listener failed:', e);
+    }
+  }
+}
+
 /**
- * Calls `listener` whenever Omarchy's theme changes (theme switch, palette edit,
- * light/dark flip). One GFileMonitor on the state folder serves every listener.
+ * Calls `listener` whenever the theme changes: Omarchy's (theme switch, palette edit,
+ * light/dark flip) or, elsewhere, the desktop's color scheme or accent color. One
+ * watcher serves every listener.
  */
 export function onChange(listener: (theme: OmarchyTheme) => void): Disposable {
   listeners.add(listener);
@@ -426,19 +472,7 @@ export function onChange(listener: (theme: OmarchyTheme) => void): Disposable {
     lastKey = keyOf(current());
     // omarchy-theme-set stages the next theme and swaps it in, then bumps
     // theme.generation: watching the folder sees the swap however it's done.
-    watcher = watch(stateDir(), () => {
-      const theme = current();
-      const key = keyOf(theme);
-      if (!theme || key === lastKey) return;
-      lastKey = key;
-      for (const l of [...listeners]) {
-        try {
-          l(theme);
-        } catch (e) {
-          console.error('[omanative] theme listener failed:', e);
-        }
-      }
-    }, 150);
+    watcher = isOmarchy() ? watch(stateDir(), notify, 150) : desktop.onChange(notify);
   }
   return {
     dispose() {
