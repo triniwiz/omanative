@@ -15,8 +15,9 @@ import * as hypr from './hyprland';
 import * as shell from './shell';
 import * as system from './system';
 import * as app from './app';
+import * as desktop from './desktop';
 
-export { native, theme, hypr, shell, system };
+export { native, theme, hypr, shell, system, desktop };
 export * from './color';
 export type { OmarchyTheme, Palette, Tokens, Mode, ColorKey, ColorGroup, SaveOptions } from './theme';
 export type { HyprClient, HyprWorkspace, HyprMonitor, HyprBind, HyprEvent, HyprEventName } from './hyprland';
@@ -36,6 +37,7 @@ export const omarchy = {
   closeWindow: app.closeWindow,
   isOmarchy: theme.isOmarchy,
   theme,
+  desktop,
   hypr,
   system,
   shell,
