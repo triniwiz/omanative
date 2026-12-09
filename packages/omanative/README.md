@@ -1,189 +1,170 @@
 # @omanative/core
 
-The library behind Omanative: NativeScript on Omarchy. Everything is plain
-TypeScript over the NativeScript Linux runtime's GLib/GIO bindings. On a
-non-Omarchy Linux desktop it degrades gracefully: no theme means shadcn defaults,
-and no Hyprland means empty lists.
+The library and CLI for Omanative apps. It is TypeScript over the NativeScript Linux runtime's GLib, GIO and GTK bindings.
 
 ```ts
 import { omarchy } from '@omanative/core';
 
-omarchy.init();                                   // theme, font, identity, chrome, shortcuts
+omarchy.init();
 omarchy.notify('Backup done', '42 GB in 3m', { glyph: '󰁯' });
 omarchy.hypr.on('openwindow', (e) => console.log(e.data));
-await omarchy.theme.set('catppuccin-latte');      // the whole desktop follows
+await omarchy.theme.set('catppuccin-latte');
 ```
 
-Every namespace is also a named export: `theme`, `hypr`, `shell`, `system`, `native`.
+The namespaces are also named exports: `theme`, `desktop`, `hypr`, `shell`, `system`, `native`.
+
+On other Linux desktops, the theme comes from the XDG Settings portal (color scheme and accent color, through `desktop`), Hyprland queries return empty lists, and `omarchy.isOmarchy()` returns false.
 
 ## `init(options?)`
 
-Call once in `app.ts(x)`, before `startReactApp`/`Application.run`.
+Call `init` once in `app.ts(x)`, before `startReactApp` or `Application.run`.
 
 | Option | Default | |
 | --- | --- | --- |
-| `theme` | `true` | shadcn tokens from the active Omarchy theme, re-applied live on change (light/dark included, GTK widgets too) |
-| `font` | `'omarchy'` | `'omarchy'` (from `omarchy-font-current`), `'system'`, or a family name |
-| `chrome` | `'none'` | `'none'` hides GTK's titlebar (Hyprland draws borders); `'native'` keeps it |
+| `theme` | `true` | Apply the active theme as shadcn tokens, and re-apply it when the theme changes (including GTK's light/dark) |
+| `font` | `'omarchy'` | `'omarchy'` (from `omarchy-font-current`), `'system'`, or a font family |
+| `chrome` | `'none'` | `'none'` hides GTK's titlebar; `'native'` keeps it |
 | `window` | | `{ width, height, minWidth, minHeight, title }` |
-| `closeOnEscape` | `false` | utilities |
-| `closeOnBlur` | `false` | popups: close when focus leaves |
-| `tokens` | | `(theme) => ({ '--sidebar': theme.palette.darker_background })`: extra variables, recomputed per theme |
+| `closeOnEscape` | `false` | Close the window on Escape |
+| `closeOnBlur` | `false` | Close the window when it loses focus |
+| `tokens` | | `(theme) => ({ '--sidebar': theme.palette.darker_background })`: extra CSS variables, recomputed for each theme |
 
-Built-in shortcuts: **Ctrl+Q** quits, **Ctrl+W** closes the window. Add your own
-with `shortcut('ctrl+k', fn)` (returns a disposable; return `false` from the
-handler to let the key through). `quit()` and `closeWindow()` are exported too.
+Ctrl+Q quits and Ctrl+W closes the window. `shortcut('ctrl+k', fn)` adds a shortcut and returns a disposable; return `false` from `fn` to let the key through. Also exported: `quit()`, `closeWindow()`, `nativeWindows()`, `activeTheme()` and `onThemeApplied(fn)`.
 
-`previewTheme(theme | null)` paints just this app with another palette, for
-example while editing one, and `null` returns to the desktop theme. Calls are
-coalesced, so it's fine to call on every slider move. The stylesheet is
-replaced in place rather than appended, so long sessions don't pile up CSS.
+`previewTheme(theme)` paints only this app with another theme, and `previewTheme(null)` goes back to the desktop's. You can call it on every slider move: calls are coalesced and the stylesheet is replaced in place.
 
-### Styling with the theme
+### Theme classes
 
-The usual shadcn classes (`bg-primary`, `text-muted-foreground`, `border-border`,
-`bg-chart-3`, …) follow the Omarchy theme. The raw palette is available as
-`--om-*` variables and Tailwind colors: `text-om-accent`, `bg-om-red`,
-`border-om-selection`, `bg-om-bright_blue`, and so on.
+The shadcn classes (`bg-primary`, `text-muted-foreground`, `border-border`, `bg-chart-3`, …) follow the theme:
+- `--primary` is the accent and `--card` the lighter background.
+- `--chart-1` to `--chart-5` are ANSI colors.
+- Foregrounds are checked for contrast.
+
+The raw palette is available as `--om-*` variables and Tailwind colors such as `text-om-accent`, `bg-om-red` and `bg-om-bright_blue`.
 
 ## `theme`
 
 | | |
 | --- | --- |
-| `current(): OmarchyTheme \| null` | `{ slug, name, mode: 'dark' \| 'light', palette, dir, preview, user }` |
-| `list(): OmarchyTheme[]` | Packaged and user themes, each with its full palette |
+| `current()` | `{ slug, name, mode, palette, dir, preview, user }`, or `null` |
+| `list()` | Packaged and user themes, with their palettes |
 | `set(slugOrTheme)` | Runs `omarchy-theme-set` |
-| `nextBackground()` | `omarchy-theme-bg-next` |
-| `onChange(fn): Disposable` | Fires once per real theme change (file monitor, debounced) |
-| `tokens(theme)`, `stylesheet(theme)`, `paletteVariables(theme)` | The token mapping `init` uses, for custom setups |
-| `font()` | The current Omarchy font family |
+| `nextBackground()` | Runs `omarchy-theme-bg-next` |
+| `onChange(fn)` | Called once per theme change; returns a disposable |
+| `tokens(theme)`, `stylesheet(theme)`, `paletteVariables(theme)` | The mapping `init` uses |
+| `font()` | The current Omarchy font |
+| `isOmarchy()` | Whether this is an Omarchy desktop |
 
-`palette` has Omarchy 4's `colors.toml` keys: `accent`, `selection`, `muted`;
-`background` with `dark_`, `darker_` and `lighter_background`; `foreground` with
-`dark_`, `light_` and `bright_foreground`; `red`, `orange`, `yellow`, `green`,
-`cyan`, `blue`, `magenta`, `brown` and their `bright_*` variants (no bright
-orange or brown); and `splash_accent`/`splash_foreground`. Missing keys are
-filled in the way Omarchy's own resolver does.
+`palette` uses the keys from Omarchy 4's `colors.toml`. Missing keys are filled in the same way Omarchy fills them.
 
-### Making themes
+### Writing themes
 
-The authoring API behind Theme Studio. Themes are written where Omarchy looks for
-them (`~/.config/omarchy/themes/<slug>/`), so they show up in Omarchy's own
-theme menu.
+Themes are saved to `~/.config/omarchy/themes/<slug>/`, so they appear in Omarchy's theme menu.
 
 | | |
 | --- | --- |
-| `COLOR_KEYS` | Every `colors.toml` color in file order, with a label, group and where Omarchy uses it |
-| `deriveShades(palette, mode)` | Recomputes the derived backgrounds, foregrounds, selection and muted from background, foreground and accent |
-| `toColorsToml(palette, mode)` | A `colors.toml` in Omarchy's layout |
-| `save(name, palette, mode, { backgroundsFrom })` | Writes the theme (colors, `keyboard.rgb`, backgrounds copied from another theme or Omarchy's generated one); resolves its folder |
-| `remove(slug)` | `omarchy-theme-remove`, user themes only |
-| `paletteFromImage(path, mode, base)` | A palette from an image via ImageMagick: background and foreground from its darkest/lightest tones, accent from its most vivid color, ANSI hues matched and kept readable |
+| `COLOR_KEYS` | Every `colors.toml` color in file order, with a label, group and usage |
+| `deriveShades(palette, mode)` | Recomputes the derived shades from the background, foreground and accent |
+| `toColorsToml(palette, mode)` | The palette as a `colors.toml` |
+| `save(name, palette, mode, { backgroundsFrom })` | Writes the theme folder and returns its path |
+| `remove(slug)` | Runs `omarchy-theme-remove` (user themes only) |
+| `paletteFromImage(path, mode, base)` | A palette from an image, using ImageMagick |
 | `currentBackground()`, `slugify(name)`, `userThemesDir()` | |
 
-Color helpers are also exported: `mix`, `alpha`, `contrast`, `contrastRating`
-(WCAG AAA / AA / AA large), `readable`, `luminance`, `toHsl`, `fromHsl`,
-`parseHex`, `toHex`.
+Color helpers: `mix`, `alpha`, `contrast`, `contrastRating`, `readable`, `luminance`, `toHsl`, `fromHsl`, `parseHex`, `toHex`.
 
-## `hypr`: Hyprland
+## `desktop`
 
-Queries go straight to Hyprland's socket (synchronous, about 1 ms):
-`clients()`, `workspaces()`, `monitors()`, `binds()`, `activeWindow()`,
-`activeWorkspace()`, `version()`, `selfWindow()` (this process's window),
-`available()`, plus `json(cmd)` and `request(cmd)` for anything else.
+The XDG Settings portal: `available()`, `colorScheme()` (`'dark'`, `'light'` or `null`), `accentColor()`, and `onChange(fn)`.
 
-**Events**: `on(name | names[] | '*', (e) => …)` returns a disposable. `e` is
-`{ name, data, args }`, from the event socket (`openwindow`, `closewindow`,
-`activewindowv2`, `workspacev2`, `urgent`, `configreloaded`, …). One shared
-connection serves the whole app and reconnects on its own.
+## `hypr`
 
-**Actions** (Lua dispatchers, Hyprland ≥ 0.50 Lua config):
+Queries go directly to Hyprland's socket and are synchronous: `clients()`, `workspaces()`, `monitors()`, `binds()`, `activeWindow()`, `activeWorkspace()`, `version()`, `selfWindow()`, `available()`. For anything else, use `json(cmd)` or `request(cmd)`.
+
+`on(name | names[] | '*', fn)` subscribes to the event socket and returns a disposable. Each event is `{ name, data, args }`. The whole app shares one connection, which reconnects by itself.
+
+Actions use Hyprland's Lua dispatchers (Lua config, Hyprland 0.50 or later):
 
 ```ts
 hypr.focusWorkspace(3);
-hypr.focusWindow(addr);           hypr.closeWindow(addr);
-hypr.moveWindowToWorkspace(addr, 2, /* follow */ false);
-hypr.setFloating(addr, 'toggle'); hypr.centerWindow(addr);
-hypr.pinWindow(addr);             hypr.resizeWindow(addr, 800, 500);
+hypr.focusWindow(addr);
+hypr.closeWindow(addr);
+hypr.moveWindowToWorkspace(addr, 2, false);
+hypr.setFloating(addr, 'toggle');
+hypr.centerWindow(addr);
+hypr.pinWindow(addr);
+hypr.resizeWindow(addr, 800, 500);
 hypr.fullscreenWindow(addr, 'maximized');
 hypr.toggleSpecial('scratchpad');
-hypr.dispatch('window.float', { action: 'on' });          // any hl.dsp.* dispatcher
-hypr.dispatch('hl.dsp.exec_cmd("foot")');                 // or a raw expression
+hypr.dispatch('window.float', { action: 'on' });
+hypr.dispatch('hl.dsp.exec_cmd("foot")');
 ```
 
-`formatBind(bind)` renders a bind as `SUPER + SHIFT + T`.
+`formatBind(bind)` formats a bind as `SUPER + SHIFT + T`.
 
-## `shell`: Omarchy itself
+## `shell`
 
 | | |
 | --- | --- |
-| `notify(title, body?, opts?)` | Omarchy notification: `glyph`, `urgency`, `icon`, `timeout`, `sticky`, `transient`, `replaces`, `actions: [{ label, run: argv }]`, `onClick: argv` |
-| `osd({ icon, message, progress, duration })` | The volume/brightness-style pill |
-| `openMenu(id?)`, `refreshMenu()` | `omarchy-menu summon <id>`: `'root'`, `'appearance'`, `'omanative'`… |
-| `toggle(name)`, `toggleState(name)` | `nightlight`, `idle` (stay awake), `notification-silencing`, `animations`, `bar`, `screensaver`, `suspend`. State is read without side effects |
-| `TOGGLES` | Labels, glyphs and descriptions for building toggle UIs |
+| `notify(title, body?, opts?)` | An Omarchy notification. Options: `glyph`, `urgency`, `icon`, `timeout`, `sticky`, `transient`, `replaces`, `actions: [{ label, run }]`, `onClick` |
+| `dismissNotifications()` | |
+| `osd({ icon, message, progress, duration })` | The on-screen display |
+| `openMenu(id?)`, `refreshMenu()` | Open the Omarchy menu, optionally at a submenu |
+| `toggle(name)`, `toggleState(name)`, `TOGGLES` | `nightlight`, `idle`, `notification-silencing`, `animations`, `bar`, `screensaver`, `suspend` |
 | `powerProfiles()`, `setPowerProfile(p)` | power-profiles-daemon |
-| `launchApp(argv)`, `launchOrFocus(pattern, argv)` | Omarchy-style launching (uwsm scope, focus if running) |
-| `terminal(cmd?)` | Omarchy's floating "presentation" terminal |
-| `screenshot()`, `screenrecord()`, `colorPick()` | Omarchy's capture tools; `colorPick` resolves to the hex |
+| `launchApp(argv)`, `launchOrFocus(pattern, argv)` | Launch the way Omarchy does (uwsm scope), or focus the app if it's running |
+| `terminal(cmd?)` | Omarchy's floating terminal |
+| `screenshot()`, `screenrecord()`, `colorPick()` | Omarchy's capture tools; `colorPick` resolves to a hex color |
 | `lock()`, `suspend()`, `openUrl(url)` | |
-| `shellCall(target, method, ...args)` | Raw Quickshell IPC (`omarchy-shell`) |
-| `omarchy(...words)` | Run any `omarchy-<words>` command |
+| `omarchyVersion()`, `updateAvailable()` | |
+| `shellCall(target, method, ...args)` | Quickshell IPC through `omarchy-shell` |
+| `omarchy(...words)` | Runs `omarchy-<words>` |
 
 ## `system`
 
-Read straight from `/proc` and `/sys`, with no subprocesses: `cpu()` (overall
-and per-core, delta-based), `memory()`, `load()`, `uptime()`, `disk(mount)`,
-`battery()`, `temperature()`, `network()` (rates), `topProcesses(n)`, `info()`,
-`hasBattery()`, `userUnitActive(unit)`, `formatBytes()`, `formatDuration()`.
+Reads from `/proc` and `/sys` without starting processes: `cpu()`, `memory()`, `load()`, `uptime()`, `disk(mount)`, `battery()`, `hasBattery()`, `temperature()`, `network()`, `connections()`, `topProcesses(n)`, `info()`, `userUnitActive(unit)`, `formatBytes()`, `formatDuration()`.
 
-## `native`: the GIO layer
+## `native`
 
-`run(argv, { input, cwd, env })` resolves to `{ ok, status, stdout, stderr }`
-(async GSubprocess). Also `sh(script)`, `launch(argv)` (detached),
-`runSync(argv)`, `which`, `env`, `homeDir`, `expand('~/…')`, `exists`,
-`readText`, `writeText`, `listDir`, `remove`, `watch(path, fn)` (GFileMonitor),
-`socketRequest(path, req)`, `socketLines(path, onLine)`, and `keepAlive()` for
-windowless helpers.
+`run(argv, { input, cwd, env })` runs a subprocess asynchronously and resolves to `{ ok, status, stdout, stderr }`. The rest: `sh(script)`, `launch(argv)` (detached), `runSync(argv)`, `which`, `env`, `homeDir`, `expand`, `exists`, `isDir`, `readText`, `writeText`, `listDir`, `readLink`, `remove`, `watch(path, fn)`, `socketRequest(path, req)`, `socketLines(path, onLine)`, and `keepAlive()` for helpers without a window.
 
-## React: `@omanative/core/react`
+## React hooks: `@omanative/core/react`
 
-| Hook | Re-renders when |
+| Hook | Updates when |
 | --- | --- |
-| `useOmarchyTheme()` | The theme changes and has been applied |
-| `useThemes()` | → `{ themes, refresh }` |
-| `useHyprClients()`, `useHyprWorkspaces()`, `useHyprMonitors()`, `useActiveWindow()` | Hyprland reports a relevant event (coalesced per frame) |
-| `useHyprQuery(read, events)` | Your own query, on your chosen events |
-| `useHyprEvent(name, handler)` | (Subscription only) |
-| `useSystemStats(ms, history)` | Every `ms`, with CPU/memory history for charts |
-| `useToggle(name)` | → `[on, flip, busy]` |
-| `useShortcut('ctrl+k', fn)` | (Registered while mounted) |
-| `useCommand()` | → `[exec, { running, result }]` |
-| `useTick(ms)` | Every `ms` (clocks) |
+| `useOmarchyTheme()` | The theme changes |
+| `useThemes()` | Returns `{ themes, refresh }` |
+| `useHyprClients()`, `useHyprWorkspaces()`, `useHyprMonitors()`, `useActiveWindow()` | Hyprland reports a related event |
+| `useHyprQuery(read, events)` | One of `events` happens |
+| `useHyprEvent(name, handler)` | Subscribes only; doesn't re-render |
+| `useSystemStats(ms, history)` | Every `ms`, with CPU and memory history |
+| `useToggle(name)` | Returns `[on, flip, busy]` |
+| `useShortcut('ctrl+k', fn)` | Registered while mounted |
+| `useCommand()` | Returns `[exec, { running, result }]` |
+| `useTick(ms)` | Every `ms` |
 
-## Vite: `@omanative/core/vite`
+## Vite plugin: `@omanative/core/vite`
 
 ```ts
 import { omanative } from '@omanative/core/vite';
 export default defineConfig(({ mode }) => mergeConfig(reactConfig({ mode }), { plugins: [...omanative()] }));
 ```
 
-It dedupes `@nativescript/core`/React when the kit is linked, and patches two
-`@nativescript/core` Linux bugs at build time (app-id lookup, runtime
-appearance). Templates include it already.
+The templates already include it. It dedupes `@nativescript/core` and React, so a linked `@omanative/core` shares the app's copies. It also patches older `@nativescript/core` Linux builds and leaves newer ones alone:
+- `getAppConfig()` returned the ES module namespace of `~/package.json`, so the window class fell back to "GTK Application".
+- The appearance can be set at runtime, and it uses `gtk-interface-color-scheme` where GTK has it instead of the deprecated `gtk-application-prefer-dark-theme`.
 
 ## `omanative.json`
 
-Each project's desktop identity, read by `omanative dev`/`install` and validated
-by [`omanative.schema.json`](omanative.schema.json):
+Each project's desktop settings, used by `omanative dev` and `omanative install` and validated by [`omanative.schema.json`](omanative.schema.json):
 
 ```jsonc
 {
   "name": "Disk Glance",
-  "id": "dev.you.diskglance",           // also the Hyprland window class
+  "id": "dev.you.diskglance",           // also the Wayland app_id / Hyprland window class
   "kind": "utility",                     // app | utility | helper
-  "glyph": "󰋊",                          // Omarchy menu row and app icon
-  "iconColor": "#7aa2f7",                // optional; otherwise picked from the id
+  "glyph": "󰋊",                          // menu entry and app icon
+  "iconColor": "#7aa2f7",                // optional; otherwise derived from the id
   "bind": "SUPER + ALT + D",
   "menu": true, "dock": false, "single": true,
   "window": { "float": true, "center": true, "size": [600, 460], "opacity": "0.97 0.92" }
@@ -192,17 +173,21 @@ by [`omanative.schema.json`](omanative.schema.json):
 
 ## App icon
 
-Every project gets its own icon: its `glyph` on a rounded gradient tile, in a color
-picked from the app id, so no two apps look alike in the dock. The source is
-`icon.svg` in the project root. `omanative install` renders it to
-`App_Resources/Linux/icon.png` (what the build ships) and tells the Omarchy shell to
-redraw, so the dock, app launcher and window titlebars all update. `omanative icon`
-regenerates it: `--glyph` and `--color` change it, and an installed app updates in
-place.
+The icon is the project's `glyph` on a rounded tile, with a color derived from the app id. Its source is `icon.svg` in the project root:
+- `omanative install` renders it to `App_Resources/Linux/icon.png` and refreshes the Omarchy shell.
+- `omanative icon` regenerates it; use `--glyph` and `--color` to change it.
 
-To use your own artwork, put a PNG at `App_Resources/Linux/icon.png` and delete
-`icon.svg`, or edit `icon.svg` and remove its `omanative:generated` line. Omanative never
-overwrites an icon it didn't generate.
+To use your own icon, put a PNG at `App_Resources/Linux/icon.png` and delete `icon.svg`, or edit `icon.svg` and remove its `omanative:generated` line. Omanative doesn't overwrite icons it didn't generate.
+
+## What `omanative install` writes
+
+- `~/.local/share/omanative/apps/<id>/`: the release build and a `launch` script
+- `~/.local/share/applications/<id>.desktop` and the icon in `~/.local/share/icons`
+- `~/.config/hypr/omanative.lua`: window rules and keybindings, loaded once from `hyprland.lua`
+- A marked block in `~/.config/omarchy/extensions/omarchy-menu.jsonc`; your own entries aren't touched
+- For helpers, `~/.config/systemd/user/omanative-<name>.service`
+
+`omanative uninstall` removes all of it.
 
 ## CLI
 
