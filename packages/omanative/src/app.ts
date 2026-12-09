@@ -285,5 +285,7 @@ export function init(opts: InitOptions = {}) {
     theme.onChange((next) => applyTheme(next, false));
   };
   // After gtk_init (GtkSettings exist) and before the first window's content.
-  Application.on((Application as any).readyEvent ?? 'ready', start);
+  // Code loaded after startup (Vite HMR) has already missed ready.
+  if (G.gtk_is_initialized?.()) start();
+  else Application.on((Application as any).readyEvent ?? 'ready', start);
 }
