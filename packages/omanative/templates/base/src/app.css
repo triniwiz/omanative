@@ -1,0 +1,262 @@
+/*
+ * Theme and utilities only: MasonKit's `View.preflight` (src/app.ts) does the
+ * reset natively. Tailwind's CSS preflight must stay out; its
+ * `[hidden] { display: none }` matches every view (core defines `hidden` on
+ * all of them, defaulting to false), which hides the whole Mason tree.
+ */
+@import 'tailwindcss/theme' layer(theme);
+@import 'tailwindcss/utilities' layer(utilities);
+
+/*
+ * NativeScript puts platform, device and appearance classes on the root view
+ * (.ns-ios, .ns-android, .ns-windows, .ns-linux, .ns-phone, .ns-tablet, .ns-dark, ...).
+ * These variants expose them to Tailwind: `dark:bg-slate-900`, `ios:pt-2`, ...
+ *
+ * `@media` based variants (sm:, md:, ...) are not available, so build
+ * responsive layouts from intrinsic sizing instead: flex-wrap + basis-*,
+ * grid-cols-[repeat(auto-fill,minmax(220,1fr))], w-full + max-w-*.
+ */
+@custom-variant dark (.ns-dark &);
+@custom-variant ios (.ns-ios &);
+@custom-variant android (.ns-android &);
+@custom-variant windows (.ns-windows &);
+@custom-variant linux (.ns-linux &);
+@custom-variant phone (.ns-phone &);
+@custom-variant tablet (.ns-tablet &);
+
+/*
+ * Plain pseudo-classes, so shadcn class strings work as written: Tailwind's
+ * `hover:` is wrapped in `@media (hover: hover)`, and native views have no
+ * `:focus-visible`.
+ */
+@custom-variant hover (&:hover);
+@custom-variant focus-visible (&:focus);
+
+/*
+ * shadcn/ui theme (neutral), exactly as ui.shadcn.com generates it, so you can
+ * paste another one over it. postcss-native-colors.mjs converts it for
+ * NativeScript at build time: `oklch()` becomes `rgb()`, and `.dark` becomes
+ * `.ns-dark`, the class NativeScript sets on the root view. `:root` becomes
+ * `.ns-root, .ns-modal`. `--radius` is unitless dp, not `rem`.
+ */
+:root {
+  --radius: 10;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  /*
+   * Chart series, in fixed order. Not shadcn's defaults: those fail a
+   * colorblind check (slots 4 and 5 are near-identical). These pass on the
+   * card surface in both modes; 3, 4 and 5 are under 3:1 on white, so charts
+   * carry their values in labels, tooltips and a table too.
+   */
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --chart-4: #eda100;
+  --chart-5: #e87ba4;
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+  --chart-3: #199e70;
+  --chart-4: #c98500;
+  --chart-5: #d55181;
+}
+
+
+/*
+ * Omarchy palette. @omanative/core replaces these at runtime with the active
+ * Omarchy theme (and again on every `omarchy-theme-set`), together with the
+ * shadcn tokens above, so `bg-primary` is the theme's accent and `text-om-green`
+ * is its green. These defaults (Tokyo Night) only show off Omarchy.
+ */
+:root {
+  --om-accent: #7aa2f7;
+  --om-background: #1a1b26;
+  --om-foreground: #a9b1d6;
+  --om-dark-background: #13141c;
+  --om-darker-background: #0e0e14;
+  --om-lighter-background: #24283b;
+  --om-dark-foreground: #565f89;
+  --om-light-foreground: #b4bee6;
+  --om-bright-foreground: #c0caf5;
+  --om-selection: #292e42;
+  --om-muted: #414868;
+  --om-red: #f7768e;
+  --om-orange: #eb927b;
+  --om-yellow: #e0af68;
+  --om-green: #9ece6a;
+  --om-cyan: #449dab;
+  --om-blue: #7aa2f7;
+  --om-magenta: #ad8ee6;
+  --om-brown: #75493d;
+  --om-bright-red: #ff7a93;
+  --om-bright-yellow: #ff9e64;
+  --om-bright-green: #b9f27c;
+  --om-bright-cyan: #0db9d7;
+  --om-bright-blue: #7da6ff;
+  --om-bright-magenta: #bb9af7;
+}
+
+/* Unitless radii are dp. */
+@theme inline {
+  --radius-sm: 6;
+  --radius-md: 8;
+  --radius-lg: var(--radius);
+  --radius-xl: 14;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-om-accent: var(--om-accent);
+  --color-om-background: var(--om-background);
+  --color-om-foreground: var(--om-foreground);
+  --color-om-dark-background: var(--om-dark-background);
+  --color-om-darker-background: var(--om-darker-background);
+  --color-om-lighter-background: var(--om-lighter-background);
+  --color-om-dark-foreground: var(--om-dark-foreground);
+  --color-om-light-foreground: var(--om-light-foreground);
+  --color-om-bright-foreground: var(--om-bright-foreground);
+  --color-om-selection: var(--om-selection);
+  --color-om-muted: var(--om-muted);
+  --color-om-red: var(--om-red);
+  --color-om-orange: var(--om-orange);
+  --color-om-yellow: var(--om-yellow);
+  --color-om-green: var(--om-green);
+  --color-om-cyan: var(--om-cyan);
+  --color-om-blue: var(--om-blue);
+  --color-om-magenta: var(--om-magenta);
+  --color-om-brown: var(--om-brown);
+  --color-om-bright-red: var(--om-bright-red);
+  --color-om-bright-yellow: var(--om-bright-yellow);
+  --color-om-bright-green: var(--om-bright-green);
+  --color-om-bright-cyan: var(--om-bright-cyan);
+  --color-om-bright-blue: var(--om-bright-blue);
+  --color-om-bright-magenta: var(--om-bright-magenta);
+}
+
+Page {
+  background-color: var(--background);
+  color: var(--foreground);
+  /* iOS status bar text: dark on the light theme, white on the dark one. */
+  status-bar-style: dark;
+}
+
+.ns-dark Page {
+  status-bar-style: light;
+}
+
+/*
+ * Tailwind's animate-* utilities are `animation: var(--animate-*)`, which
+ * NativeScript can't expand, so they compile to nothing. Spelled out instead.
+ */
+@keyframes ns-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes ns-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@utility animate-pulse {
+  animation-name: ns-pulse;
+  animation-duration: 2s;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  animation-iteration-count: infinite;
+}
+
+@utility animate-spin {
+  animation-name: ns-spin;
+  animation-duration: 1s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "../../packages/omanative/omanative.schema.json",
+  "name": "Omarchy Hub",
+  "id": "dev.omanative.hub",
+  "kind": "app",
+  "description": "System helper and control center for Omarchy, built with Omanative",
+  "glyph": "󰕮",
+  "menu": true,
+  "dock": true,
+  "single": true,
+  "bind": "SUPER + ALT + H",
+  "window": {
+    "float": false,
+    "center": false,
+    "size": [
+      1100,
+      720
+    ]
+  }
+}
