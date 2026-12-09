@@ -98,19 +98,27 @@ units to write by hand.
 
   `omanative uninstall` removes every piece again.
 
-## The runtime fix that came with this
+## Runtime notes
 
-Omanative runs on the NativeScript Linux runtime. Building it turned up one runtime
-bug, fixed on the `fix/icu-data` branch of `linux-runtime`: V8 was started without
-ICU data, so **every `Intl` call and `String.prototype.localeCompare` threw
-"Internal error. Icu error"**. That breaks sorting, date and number formatting,
-and plenty of npm packages. The fix bundles ICU 77 data (`icudtl` crate, behind a
-default `icu` feature), loads it before V8 starts, and sets the default locale
-from `LC_ALL`/`LC_MESSAGES`/`LANG`. A new `tests/conformance/web-intl.js` covers
-it.
+### Intl and locale support
 
-Two `@nativescript/core` Linux issues are patched at build time by the Omanative Vite
-plugin until they're fixed upstream:
+The V8 runtime ships ICU's data as a separate package, `@nativescript/linux-icu`.
+Without it, `Intl`, `localeCompare` and the `toLocale*String` methods throw
+"Internal error. Icu error". If your app formats dates or numbers, sorts text, or
+depends on an npm package that does, add the package:
+
+```bash
+npm install @nativescript/linux-icu
+```
+
+You don't import anything. The runtime loads the data at startup and takes the
+default locale from `LC_ALL`, `LC_MESSAGES` or `LANG`. `@omanative/core` works
+with or without it.
+
+### Patched `@nativescript/core` issues
+
+The Omanative Vite plugin patches two `@nativescript/core` Linux issues at build
+time until they're fixed upstream:
 
 1. `getAppConfig()` returns the ES-module namespace for `~/package.json`, so the
    window class fell back to "GTK Application".
