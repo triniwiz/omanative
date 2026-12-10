@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 function Kbd({ className, ...props }: React.ComponentProps<'span'>) {
-  return <span className={cn('h-5 min-w-5 self-start rounded-sm bg-muted px-1 text-center text-xs font-medium text-muted-foreground', className)} {...props} />;
+  return <span className={cn('flex h-5 min-w-5 self-start items-center justify-center rounded-sm bg-muted px-1 text-xs font-medium text-muted-foreground', className)} {...props} />;
 }
 
 function KbdGroup({ className, ...props }: React.ComponentProps<'div'>) {
