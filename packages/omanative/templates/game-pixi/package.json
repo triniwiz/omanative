@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "@nativescript/canvas-pixi": "3.0.27",
+    "pixi.js": "8.23.0"
+  },
+  "overrides": {
+    "@nativescript/canvas-pixi": "3.0.27",
+    "pixi.js": "8.23.0"
+  }
+}
