@@ -2,7 +2,7 @@
 /**
  * omanative: create, run and install NativeScript apps, utilities and helpers on Omarchy.
  *
- *   omanative new [name] [--kind app|utility|helper]   scaffold a project
+ *   omanative new [name] [--kind app|utility|helper|game] [--engine three|pixi|3d|2d]   scaffold a project
  *   omanative dev                                      run it with rebuild-on-save
  *   omanative install [--bind "SUPER + ALT + X"] [--dock]
  *                                                   build a release and make it part of the desktop
@@ -204,7 +204,18 @@ const KINDS = {
     glyph: '󰒓',
     window: null,
   },
+  game: {
+    describe: 'a game on a GPU canvas (Three.js or PixiJS) with a React HUD, keyboard and gamepad input',
+    glyph: '󰊗',
+    window: { float: true, center: true, size: [1280, 720] },
+  },
 };
+
+const ENGINES = {
+  three: 'Three.js: 3D scenes on WebGL',
+  pixi: 'PixiJS: fast 2D sprites and graphics',
+};
+const ENGINE_ALIASES = { '3d': 'three', '2d': 'pixi' };
 
 // ------------------------------------------------------------------ icons
 
@@ -365,6 +376,15 @@ function nudgeOmarchyIcons() {
 
 // ------------------------------------------------------------------ new
 
+function mergePackage(base, overlay) {
+  const out = { ...base };
+  for (const [k, v] of Object.entries(overlay)) {
+    const both = v && typeof v === 'object' && !Array.isArray(v) && base[k] && typeof base[k] === 'object';
+    out[k] = both ? Object.fromEntries(Object.entries({ ...base[k], ...v }).sort(([x], [y]) => x.localeCompare(y))) : v;
+  }
+  return JSON.stringify(out, null, 2) + '\n';
+}
+
 function copyTree(from, to, vars, { skipVarsIn = [] } = {}) {
   for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
     const src = path.join(from, entry.name);
@@ -381,6 +401,8 @@ function copyTree(from, to, vars, { skipVarsIn = [] } = {}) {
     if (textual && !skipVarsIn.some((p) => src.includes(p))) {
       let text = buf.toString('utf8');
       for (const [k, v] of Object.entries(vars)) text = text.split(`__${k}__`).join(v);
+      // an overlay's package.json adds to the one underneath
+      if (name === 'package.json' && fs.existsSync(dest)) text = mergePackage(readJson(dest), JSON.parse(text));
       fs.writeFileSync(dest, text);
     } else {
       fs.writeFileSync(dest, buf);
@@ -396,6 +418,9 @@ async function cmdNew({ flags, positional }) {
   const name = positional[0] || (await ask('App name?', 'My Omarchy App'));
   const kind = flags.kind || (await choose('What are you building?', Object.keys(KINDS), 'app'));
   if (!KINDS[kind]) die(`Unknown kind "${kind}". Use one of: ${Object.keys(KINDS).join(', ')}`);
+  const picked = kind === 'game' ? flags.engine || (await choose('Which engine? three is 3D, pixi is 2D', Object.keys(ENGINES), 'three')) : null;
+  const engine = picked && (ENGINE_ALIASES[picked.toLowerCase()] ?? picked.toLowerCase());
+  if (engine && !ENGINES[engine]) die(`Unknown engine "${picked}". Use one of: ${Object.keys(ENGINES).join(', ')} (or 3d, 2d)`);
   const slug = flags.slug || slugify(name);
   const id = flags.id || idFrom(slug);
   if (!/^[a-zA-Z][\w-]*(\.[a-zA-Z][\w-]*)+$/.test(id)) die(`"${id}" isn't a reverse-DNS app id (like dev.you.app)`);
@@ -416,6 +441,7 @@ async function cmdNew({ flags, positional }) {
   fs.mkdirSync(dir, { recursive: true });
   if (kind !== 'helper') copyTree(path.join(TEMPLATES, 'base'), dir, vars, { skipVarsIn: ['App_Resources'] });
   copyTree(path.join(TEMPLATES, kind), dir, vars, { skipVarsIn: ['App_Resources'] });
+  if (engine) copyTree(path.join(TEMPLATES, `game-${engine}`), dir, vars, { skipVarsIn: ['App_Resources'] });
 
   const m = {
     $schema: FROM_NPM ? './node_modules/@omanative/core/omanative.schema.json' : `file://${path.join(PKG, 'omanative.schema.json')}`,
@@ -432,7 +458,7 @@ async function cmdNew({ flags, positional }) {
   };
   writeJson(path.join(dir, 'omanative.json'), m);
   ensureIcon(dir, m, { force: true });
-  ok(`Created ${bold(name)} ${dim(`(${kind}, ${id})`)} in ${dir}`);
+  ok(`Created ${bold(name)} ${dim(`(${engine ? `${kind}, ${engine}` : kind}, ${id})`)} in ${dir}`);
 
   if (!flags['no-install']) {
     const code = await npmInstall(dir);
@@ -613,7 +639,7 @@ async function cmdPull({ flags }) {
     const details = await fetch(`${projectUrl(ref)}/details`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
     const name = flags.name || details.title || path.basename(dir);
     const kind = flags.kind || 'app';
-    if (!KINDS[kind] || kind === 'helper') die('--kind is app or utility');
+    if (kind !== 'app' && kind !== 'utility') die('--kind is app or utility');
     await cmdNew({ flags: { ...flags, kind, dir, 'no-install': true, force: true }, positional: [name] });
   }
   for (const file of files) {
@@ -973,7 +999,7 @@ function help() {
   console.log(`${bold('omanative')} ${dim(`v${VERSION}`)}  NativeScript apps, utilities and helpers for Omarchy
 
 ${bold('Create')}
-  omanative new [name] [--kind app|utility|helper] [--id dev.you.app] [--bind "SUPER + ALT + X"]
+  omanative new [name] [--kind app|utility|helper|game] [--engine three|pixi|3d|2d] [--id dev.you.app] [--bind "SUPER + ALT + X"]
 
 ${bold('Develop')}  ${dim('(inside a project)')}
   omanative dev                    build, launch, rebuild on save
@@ -1001,6 +1027,11 @@ ${bold('Omarchy')}
 Kinds:
 ${Object.entries(KINDS)
   .map(([k, v]) => `  ${cyan(k.padEnd(8))} ${v.describe}`)
+  .join('\n')}
+
+Game engines (--engine; 3d and 2d work too):
+${Object.entries(ENGINES)
+  .map(([k, v]) => `  ${cyan(k.padEnd(8))} ${v}`)
   .join('\n')}
 `);
 }

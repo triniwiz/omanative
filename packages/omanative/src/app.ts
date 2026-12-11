@@ -67,7 +67,7 @@ function normalize(combo: string): string {
 }
 
 function comboFromEvent(keyval: number, state: number): string {
-  const name = (G.gdk_keyval_name(G.gdk_keyval_to_lower(keyval)) ?? '').toString().toLowerCase();
+  const name = keyName(keyval);
   const mods = Object.entries({ alt: 8, ctrl: 4, meta: 1 << 28, shift: 1, super: 1 << 26 })
     .filter(([, bit]) => state & MOD_MASK & bit)
     .map(([m]) => m);
@@ -85,10 +85,44 @@ export function shortcut(combo: string, handler: ShortcutHandler): Disposable {
   return { dispose: () => shortcuts.get(key)?.delete(handler) };
 }
 
+// ------------------------------------------------------------------ held keys
+
+type KeyListener = (key: string, down: boolean) => void;
+const held = new Set<string>();
+const keyListeners = new Set<KeyListener>();
+const KEY_ALIASES: Record<string, string> = { esc: 'escape', enter: 'return', ' ': 'space', arrowleft: 'left', arrowright: 'right', arrowup: 'up', arrowdown: 'down' };
+
+const keyName = (keyval: number): string => (G.gdk_keyval_name(G.gdk_keyval_to_lower(keyval)) ?? '').toString().toLowerCase();
+const normalizeKey = (key: string) => KEY_ALIASES[key.toLowerCase()] ?? key.toLowerCase();
+
+function setKey(key: string, down: boolean) {
+  if (!key || held.has(key) === down) return;
+  if (down) held.add(key);
+  else held.delete(key);
+  for (const l of [...keyListeners]) l(key, down);
+}
+
+function releaseKeys() {
+  for (const key of [...held]) setKey(key, false);
+}
+
+/** Whether a key is held, by its GDK name (`'left'`, `'a'`, `'space'`, `'return'`; `'enter'` and `'arrowleft'` work too). */
+export function isKeyDown(key: string): boolean {
+  return held.has(normalizeKey(key));
+}
+
+/** Every key going down or up (not auto-repeats). Keys still held when the window loses focus go up. */
+export function onKey(listener: KeyListener): Disposable {
+  keyListeners.add(listener);
+  return { dispose: () => keyListeners.delete(listener) };
+}
+
 function attachKeys(window: any) {
   const controller = G.gtk_event_controller_key_new();
   G.gtk_event_controller_set_propagation_phase(controller, 1 /* GTK_PHASE_CAPTURE */);
+  G.g_signal_connect(controller, 'key-released', (_c: any, keyval: number) => setKey(keyName(keyval), false));
   G.g_signal_connect(controller, 'key-pressed', (_c: any, keyval: number, _code: number, state: number) => {
+    setKey(keyName(keyval), true);
     const handlers = shortcuts.get(comboFromEvent(keyval, state));
     if (!handlers?.size) return 0;
     let handled = false;
@@ -107,6 +141,9 @@ function decorate(window: any) {
   if (w?.minWidth || w?.minHeight) G.gtk_widget_set_size_request(window, w.minWidth ?? -1, w.minHeight ?? -1);
   if (w?.title || options.name) G.gtk_window_set_title(window, w?.title ?? options.name);
   attachKeys(window);
+  G.g_signal_connect(window, 'notify::is-active', () => {
+    if (!G.gtk_window_is_active(window)) releaseKeys();
+  });
   if (options.closeOnBlur) {
     let seenActive = false;
     G.g_signal_connect(window, 'notify::is-active', () => {
