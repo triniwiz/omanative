@@ -25,7 +25,7 @@ export type { NotifyOptions, NotifyAction, OsdOptions, ToggleName, PowerProfile 
 export type { RunResult, RunOptions, Disposable } from './native';
 export type { InitOptions } from './app';
 
-export const { init, shortcut, quit, closeWindow, activeTheme, onThemeApplied, nativeWindows, previewTheme } = app;
+export const { init, shortcut, isKeyDown, onKey, quit, closeWindow, activeTheme, onThemeApplied, nativeWindows, previewTheme } = app;
 export const { notify, osd, toggle, toggleState, openMenu, launchApp, launchOrFocus, terminal, openUrl } = shell;
 export const { run, sh, launch, readText, writeText, watch, which, isLinux } = native;
 
@@ -33,6 +33,8 @@ export const { run, sh, launch, readText, writeText, watch, which, isLinux } = n
 export const omarchy = {
   init: app.init,
   shortcut: app.shortcut,
+  isKeyDown: app.isKeyDown,
+  onKey: app.onKey,
   quit: app.quit,
   closeWindow: app.closeWindow,
   isOmarchy: theme.isOmarchy,

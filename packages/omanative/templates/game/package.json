@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "@nativescript/canvas-gamepad": "3.0.27",
+    "@nativescript/canvas-polyfill": "3.0.27"
+  },
+  "overrides": {
+    "@nativescript/canvas-gamepad": "3.0.27",
+    "@nativescript/canvas-polyfill": "3.0.27"
+  }
+}

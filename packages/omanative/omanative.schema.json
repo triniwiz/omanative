@@ -12,7 +12,7 @@
       "pattern": "^[a-zA-Z][\\w-]*(\\.[a-zA-Z][\\w-]*)+$",
       "description": "Reverse-DNS app id. Also the Wayland app_id / Hyprland window class. Must match `id` in nativescript.config.ts."
     },
-    "kind": { "enum": ["app", "utility", "helper"], "description": "app: tiled window. utility: floating, single instance, keybinding-friendly. helper: headless systemd user service." },
+    "kind": { "enum": ["app", "utility", "helper", "game"], "description": "app: tiled window. utility: floating, single instance, keybinding-friendly. helper: headless systemd user service. game: floating 16:9 window with a GPU canvas." },
     "description": { "type": "string" },
     "glyph": { "type": "string", "description": "Nerd Font glyph for the Omarchy menu row and the generated app icon." },
     "iconColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "description": "Base color of the generated app icon (default: picked from the id). Set with `omanative icon --color`." },

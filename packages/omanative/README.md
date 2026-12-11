@@ -29,7 +29,7 @@ Call `init` once in `app.ts(x)`, before `startReactApp` or `Application.run`.
 | `closeOnBlur` | `false` | Close the window when it loses focus |
 | `tokens` | | `(theme) => ({ '--sidebar': theme.palette.darker_background })`: extra CSS variables, recomputed for each theme |
 
-Ctrl+Q quits and Ctrl+W closes the window. `shortcut('ctrl+k', fn)` adds a shortcut and returns a disposable; return `false` from `fn` to let the key through. Also exported: `quit()`, `closeWindow()`, `nativeWindows()`, `activeTheme()` and `onThemeApplied(fn)`.
+Ctrl+Q quits and Ctrl+W closes the window. `shortcut('ctrl+k', fn)` adds a shortcut and returns a disposable; return `false` from `fn` to let the key through. For games, `isKeyDown('left')` says whether a key is held, and `onKey((key, down) => ...)` reports every press and release. Also exported: `quit()`, `closeWindow()`, `nativeWindows()`, `activeTheme()` and `onThemeApplied(fn)`.
 
 `previewTheme(theme)` paints only this app with another theme, and `previewTheme(null)` goes back to the desktop's. You can call it on every slider move: calls are coalesced and the stylesheet is replaced in place.
 
@@ -162,7 +162,7 @@ Each project's desktop settings, used by `omanative dev` and `omanative install`
 {
   "name": "Disk Glance",
   "id": "dev.you.diskglance",           // also the Wayland app_id / Hyprland window class
-  "kind": "utility",                     // app | utility | helper
+  "kind": "utility",                     // app | utility | helper | game
   "glyph": "󰋊",                          // menu entry and app icon
   "iconColor": "#7aa2f7",                // optional; otherwise derived from the id
   "bind": "SUPER + ALT + D",
@@ -192,7 +192,7 @@ To use your own icon, put a PNG at `App_Resources/Linux/icon.png` and delete `ic
 ## CLI
 
 ```
-omanative new [name] [--kind app|utility|helper] [--id dev.you.app] [--bind "SUPER + ALT + X"]
+omanative new [name] [--kind app|utility|helper|game] [--engine three|pixi] [--id dev.you.app] [--bind "SUPER + ALT + X"]
 omanative dev | build [--debug]
 omanative icon [--glyph X] [--color #hex] [--force]
 omanative install [--bind ...] [--dock]   omanative uninstall [app]
