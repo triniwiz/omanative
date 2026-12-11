@@ -19,7 +19,7 @@
     "@nativescript/font-manager": "^1.0.25",
     "@nativescript/linux-icu": "0.1.0-alpha.13",
     "@omanative/core": "__OMANATIVE_DEP__",
-    "@triniwiz/nativescript-masonkit": "^1.0.0-rc.4",
+    "@triniwiz/nativescript-masonkit": "^1.0.0-rc.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dominative": "^0.1.3",
