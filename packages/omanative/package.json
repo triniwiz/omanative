@@ -1,6 +1,6 @@
 {
   "name": "@omanative/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "NativeScript, native to Omarchy: live theming, Hyprland IPC, Omarchy shell verbs and system helpers for GTK 4 apps, plus the omanative CLI.",
   "license": "MIT",
   "type": "module",
